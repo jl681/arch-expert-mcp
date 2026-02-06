@@ -1,0 +1,112 @@
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+    CallToolRequestSchema,
+    ErrorCode,
+    ListToolsRequestSchema,
+    McpError,
+} from "@modelcontextprotocol/sdk/types.js";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { JavaSpringDDDBlueprint } from "./blueprints/java-spring-ddd.js";
+
+const server = new Server(
+    {
+        name: "architect-expert-mcp",
+        version: "1.0.0",
+    },
+    {
+        capabilities: {
+            tools: {},
+        },
+    }
+);
+
+/**
+ * 1. Define the "Scaffold" tool for the AI
+ */
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+    return {
+        tools: [
+            {
+                name: "scaffold_project",
+                description: "Generates a production-ready DDD repository with Maven and bilingual docs.",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        projectName: { type: "string" },
+                        targetPath: { type: "string", description: "Absolute path for the new project" },
+                    },
+                    required: ["projectName", "targetPath"]
+                },
+            },
+        ],
+    };
+});
+
+/**
+ * 2. Execute the Scaffolding Logic
+ */
+function expandPath(filePath: string): string {
+    if (filePath.startsWith('~')) {
+        return path.join(os.homedir(), filePath.slice(1));
+    }
+    return path.resolve(filePath);
+}
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    if (request.params.name === "scaffold_project") {
+        const { projectName, targetPath } = request.params.arguments as any;
+
+        try {
+            const expandedTargetPath = expandPath(targetPath);
+            const fullPath = path.join(expandedTargetPath, projectName);
+            const blueprint = JavaSpringDDDBlueprint;
+            const structure = blueprint.getStructure(projectName);
+            const basePackagePath = structure.basePackage.replace(/\./g, "/");
+
+            // Step A: Create the entire Directory Tree
+            for (const layer of structure.layers) {
+                for (const sub of layer.sub) {
+                    const dirPath = path.join(
+                        fullPath,
+                        "src/main/java",
+                        basePackagePath,
+                        projectName.toLowerCase(),
+                        layer.name,
+                        sub
+                    );
+                    await fs.mkdir(dirPath, { recursive: true });
+                }
+            }
+
+            // Step B: Write the professional-grade pom.xml
+            const pomContent = blueprint.getPomXml(projectName, structure.basePackage);
+            await fs.writeFile(path.join(fullPath, "pom.xml"), pomContent);
+
+            // Step C: Write the Bilingual README
+            const readmeContent = blueprint.getReadme(projectName);
+            await fs.writeFile(path.join(fullPath, "README.md"), readmeContent);
+
+            // Step D: Initialize Git (Optional but recommended for senior flow)
+            // await execAsync('git init', { cwd: fullPath });
+
+            return {
+                content: [{
+                    type: "text",
+                    text: `🚀 Project '${projectName}' scaffolded successfully!\n` +
+                        `Architecture: ${blueprint.name}\n` +
+                        `Location: ${fullPath}\n` +
+                        `Files created: pom.xml, README.md, and full DDD package structure.`
+                }],
+            };
+        } catch (error: any) {
+            throw new McpError(ErrorCode.InternalError, `Scaffold failed: ${error.message}`);
+        }
+    }
+
+    throw new McpError(ErrorCode.ToolNotFound, "Tool not found");
+});
+
+const transport = new StdioServerTransport();
+await server.connect(transport);

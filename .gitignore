@@ -1,0 +1,10 @@
+node_modules/
+build/
+dist/
+.DS_Store
+coverage/
+.env
+.vscode/
+.idea/
+npm-debug.log
+yarn-error.log

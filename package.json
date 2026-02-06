@@ -1,0 +1,23 @@
+{
+  "name": "arch-expert-mcp",
+  "version": "1.0.0",
+  "description": "Professional-grade AI scaffolding agent for DDD and Clean Architecture",
+  "type": "module",
+  "main": "./build/index.js",
+  "bin": {
+    "arch-expert": "./build/index.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "inspector": "npx @modelcontextprotocol/inspector node build/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.1",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.32",
+    "tsup": "^8.0.0",
+    "typescript": "^5.x.x"
+  }
+}
