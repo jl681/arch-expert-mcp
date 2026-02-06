@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "tsup",
+    "dev": "tsup --watch --onSuccess \"node build/server.js\"",
     "inspector": "npx @modelcontextprotocol/inspector node build/server.js"
   },
   "dependencies": {

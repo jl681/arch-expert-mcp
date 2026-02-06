@@ -2,7 +2,7 @@ import { defineConfig } from 'tsup';
 
 export default defineConfig({
     // 1. Entry point: Tell tsup where your server starts
-    entry: ['server.ts'],
+    entry: ['src/server.ts'],
 
     // 2. Output format: Force ESM as required by MCP SDK
     format: ['esm'],
