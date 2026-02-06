@@ -10,6 +10,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { JavaSpringDDDBlueprint } from "./blueprints/java-spring-ddd.js";
+import { NamingEngine } from "./services/NamingEngine.js";
 
 const server = new Server(
     {
@@ -41,6 +42,19 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                     required: ["projectName", "targetPath"]
                 },
             },
+            {
+                name: "resolve_naming",
+                description: "Resolves a raw concept into a professional DDD-compliant class name and provides architectural advice.",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        concept: { type: "string", description: "The core business term (e.g., 'Payment', 'Order')" },
+                        layer: { enum: ["domain", "application", "infrastructure", "interface"] },
+                        intent: { type: "string", description: "What the component does (e.g., 'orchestration', 'persistence')" }
+                    },
+                    required: ["concept", "layer", "intent"]
+                }
+            }
         ],
     };
 });
@@ -118,6 +132,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         } catch (error: any) {
             throw new McpError(ErrorCode.InternalError, `Scaffold failed: ${error.message}`);
         }
+    }
+    if (request.params.name === "resolve_naming") {
+        const { concept, layer, intent } = request.params.arguments as any;
+
+        const professionalName = NamingEngine.resolve(concept, layer, intent);
+        const advice = NamingEngine.getAdvice(layer, intent);
+
+        return {
+            content: [{
+                type: "text",
+                text: `✅ Recommended Name: **${professionalName}**\n🏛️ Layer: ${layer}\n💡 Architect's Advice: ${advice}`
+            }]
+        };
     }
 
     throw new McpError(ErrorCode.ToolNotFound, "Tool not found");
