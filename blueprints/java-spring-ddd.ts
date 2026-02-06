@@ -108,6 +108,48 @@ export const JavaSpringDDDBlueprint = {
     </build>
 </project>`,
 
+    getMainClass: (projectName: string, basePackage: string) => {
+        const className = `${projectName.charAt(0).toUpperCase() + projectName.slice(1)}Application`;
+        return `package ${basePackage}.${projectName.toLowerCase()};
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class ${className} {
+    public static void main(String[] args) {
+        SpringApplication.run(${className}.class, args);
+    }
+}
+`;
+    },
+
+    /**
+     * Generates a clean application.yml.
+     */
+    getYml: (projectName: string) => `spring:
+  application:
+    name: ${projectName}
+  datasource:
+    url: jdbc:h2:mem:${projectName}-db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: password
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    com.expert.arch: DEBUG
+`,
+
     /**
      * Generates a Bilingual ADR (Architectural Decision Record)
      */

@@ -63,7 +63,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             const fullPath = path.join(expandedTargetPath, projectName);
             const blueprint = JavaSpringDDDBlueprint;
             const structure = blueprint.getStructure(projectName);
+
             const basePackagePath = structure.basePackage.replace(/\./g, "/");
+            const projectPackagePath = path.join(basePackagePath, projectName.toLowerCase());
+
+            // 1. Write Main Application Class
+            const mainClassContent = blueprint.getMainClass(projectName, structure.basePackage);
+            const mainClassFileName = `${projectName.charAt(0).toUpperCase() + projectName.slice(1)}Application.java`;
+            const mainClassDirPath = path.join(fullPath, "src/main/java", projectPackagePath);
+
+            await fs.mkdir(mainClassDirPath, { recursive: true });
+            await fs.writeFile(path.join(mainClassDirPath, mainClassFileName), mainClassContent);
+
+            // 2. Write application.yml
+            const resourcesPath = path.join(fullPath, "src/main/resources");
+            await fs.mkdir(resourcesPath, { recursive: true });
+            await fs.writeFile(path.join(resourcesPath, "application.yml"), blueprint.getYml(projectName));
 
             // Step A: Create the entire Directory Tree
             for (const layer of structure.layers) {
