@@ -10,7 +10,9 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { JavaSpringDDDBlueprint } from "./blueprints/java-spring-ddd.js";
+import { GitService } from "./services/GitService.js";
 import { NamingEngine } from "./services/NamingEngine.js";
+import { StructureVerifier } from "./services/StructureVerifier.js";
 
 const server = new Server(
     {
@@ -53,6 +55,17 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                         intent: { type: "string", description: "What the component does (e.g., 'orchestration', 'persistence')" }
                     },
                     required: ["concept", "layer", "intent"]
+                }
+            },
+            {
+                name: "verify_project_structure",
+                description: "Audits the project for architectural leaks (e.g., Infrastructure types in the Domain layer).",
+                inputSchema: {
+                    type: "object",
+                    properties: {
+                        projectPath: { type: "string", description: "The absolute path to the project root" }
+                    },
+                    required: ["projectPath"]
                 }
             }
         ],
@@ -117,8 +130,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             const readmeContent = blueprint.getReadme(projectName);
             await fs.writeFile(path.join(fullPath, "README.md"), readmeContent);
 
-            // Step D: Initialize Git (Optional but recommended for senior flow)
-            // await execAsync('git init', { cwd: fullPath });
+
+            const gitStatus = await GitService.initializeRepo(fullPath, projectName);
+
 
             return {
                 content: [{
@@ -126,9 +140,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     text: `🚀 Project '${projectName}' scaffolded successfully!\n` +
                         `Architecture: ${blueprint.name}\n` +
                         `Location: ${fullPath}\n` +
-                        `Files created: pom.xml, README.md, and full DDD package structure.`
+                        `Git Status: ${gitStatus}`
                 }],
-            };
+            }
         } catch (error: any) {
             throw new McpError(ErrorCode.InternalError, `Scaffold failed: ${error.message}`);
         }
@@ -143,6 +157,33 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             content: [{
                 type: "text",
                 text: `✅ Recommended Name: **${professionalName}**\n🏛️ Layer: ${layer}\n💡 Architect's Advice: ${advice}`
+            }]
+        };
+    }
+    if (request.params.name === "verify_project_structure") {
+        const { projectPath } = request.params.arguments as any;
+        const root = expandPath(projectPath);
+        const domainPath = path.join(root, "src/main/java/com/expert/arch/domain");
+
+        // Rule: Domain layer must not know about JPA, Hibernate, or SQL
+        const domainLeaks = await StructureVerifier.auditLayer(domainPath, [
+            "jakarta.persistence",
+            "javax.persistence",
+            "RepositoryImpl",
+            "Sql",
+            "Jdbc"
+        ]);
+
+        if (domainLeaks.length === 0) {
+            return {
+                content: [{ type: "text", text: "✅ Architecture is clean. No infrastructure leaks detected in the Domain layer." }]
+            };
+        }
+
+        return {
+            content: [{
+                type: "text",
+                text: `⚠️ Architectural Violations Found:\n${domainLeaks.join('\n')}\n\nRecommendation: Move infrastructure-specific logic to the Infrastructure layer and use Ports (Interfaces) in the Domain.`
             }]
         };
     }
